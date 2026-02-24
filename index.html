@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Logic Gates Simulator</title>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0e14;
+      --bg-secondary: #12171f;
+      --bg-tertiary: #1a2029;
+      --fg: #e6edf3;
+      --muted: #6e7681;
+      --accent: #00d9a0;
+      --accent-dim: rgba(0, 217, 160, 0.15);
+      --wire-on: #00ffcc;
+      --wire-off: #3d4f5f;
+      --danger: #ff4757;
+      --input-on: #ffcc00;
+      --input-off: #4a5568;
+      --output-on: #00ff88;
+      --output-off: #2d3748;
+      --border: #2a3441;
+      --card: #151b24;
+      --gate-and: #3b82f6;
+      --gate-or: #8b5cf6;
+      --gate-not: #ec4899;
+      --gate-xor: #f59e0b;
+      --gate-nand: #10b981;
+      --gate-nor: #ef4444;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Space Grotesk', sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 240px;
+      background: var(--bg-secondary);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 10;
+    }
+
+    .sidebar-header {
+      padding: 20px;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(135deg, var(--bg-tertiary), var(--bg-secondary));
+    }
+
+    .sidebar-header h1 {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+
+    .sidebar-header span {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .components-section {
+      padding: 16px;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: var(--muted);
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+
+    .component-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .component-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 8px;
+      cursor: grab;
+      transition: all 0.2s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: var(--fg);
+    }
+
+    .component-btn:hover {
+      background: var(--bg-tertiary);
+      border-color: var(--accent);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0, 217, 160, 0.15);
+    }
+
+    .component-btn:active {
+      cursor: grabbing;
+      transform: scale(0.95);
+    }
+
+    .component-icon {
+      width: 40px;
+      height: 28px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      color: white;
+    }
+
+    .component-btn span {
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .gate-and .component-icon { background: var(--gate-and); }
+    .gate-or .component-icon { background: var(--gate-or); }
+    .gate-not .component-icon { background: var(--gate-not); }
+    .gate-xor .component-icon { background: var(--gate-xor); }
+    .gate-nand .component-icon { background: var(--gate-nand); }
+    .gate-nor .component-icon { background: var(--gate-nor); }
+    .gate-input .component-icon { background: var(--input-off); border: 2px solid var(--input-on); color: var(--fg); }
+    .gate-output .component-icon { background: var(--output-off); border: 2px solid var(--output-on); color: var(--fg); }
+
+    /* Canvas area */
+    .canvas-area {
+      flex: 1;
+      position: relative;
+      background: var(--bg);
+    }
+
+    #canvas {
+      display: block;
+      cursor: crosshair;
+    }
+
+    /* Grid pattern overlay */
+    .grid-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      pointer-events: none;
+      background-image: 
+        radial-gradient(circle at 1px 1px, var(--border) 1px, transparent 0);
+      background-size: 20px 20px;
+      opacity: 0.5;
+    }
+
+    /* Bottom toolbar */
+    .toolbar {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 8px;
+      background: var(--bg-secondary);
+      padding: 8px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      z-index: 20;
+    }
+
+    .tool-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 16px;
+      color: var(--fg);
+      font-family: 'Space Grotesk', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tool-btn:hover {
+      background: var(--bg-tertiary);
+      border-color: var(--accent);
+    }
+
+    .tool-btn.active {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .tool-btn.danger {
+      border-color: var(--danger);
+      color: var(--danger);
+    }
+
+    .tool-btn.danger:hover {
+      background: rgba(255, 71, 87, 0.15);
+    }
+
+    .tool-btn svg {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* Status bar */
+    .status-bar {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      display: flex;
+      gap: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--bg-secondary);
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      z-index: 20;
+    }
+
+    .status-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    /* Instructions */
+    .instructions {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-secondary);
+      padding: 12px 20px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      z-index: 20;
+      opacity: 0;
+      animation: fadeIn 0.5s ease 0.5s forwards;
+    }
+
+    @keyframes fadeIn {
+      to { opacity: 1; }
+    }
+
+    .instructions strong {
+      color: var(--fg);
+    }
+
+    /* Context menu */
+    .context-menu {
+      position: fixed;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      min-width: 140px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+      z-index: 100;
+      display: none;
+    }
+
+    .context-menu.show {
+      display: block;
+      animation: menuPop 0.15s ease;
+    }
+
+    @keyframes menuPop {
+      from { opacity: 0; transform: scale(0.95); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .context-item {
+      padding: 8px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s ease;
+      color: var(--fg);
+    }
+
+    .context-item:hover {
+      background: var(--bg-tertiary);
+    }
+
+    .context-item.danger {
+      color: var(--danger);
+    }
+
+    .context-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 6px 0;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .sidebar { width: 180px; }
+      .component-grid { grid-template-columns: 1fr; }
+      .toolbar { bottom: 10px; padding: 6px; }
+      .tool-btn { padding: 8px 12px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span>Circuit Simulator</span>
+        <h1>LogicGate</h1>
+      </div>
+      <div class="components-section">
+        <div class="section-title">Input / Output</div>
+        <div class="component-grid">
+          <button class="component-btn gate-input" data-type="INPUT" draggable="true">
+            <div class="component-icon">IN</div>
+            <span>Input</span>
+          </button>
+          <button class="component-btn gate-output" data-type="OUTPUT" draggable="true">
+            <div class="component-icon">OUT</div>
+            <span>Output</span>
+          </button>
+        </div>
+
+        <div class="section-title">Logic Gates</div>
+        <div class="component-grid">
+          <button class="component-btn gate-and" data-type="AND" draggable="true">
+            <div class="component-icon">AND</div>
+            <span>And</span>
+          </button>
+          <button class="component-btn gate-or" data-type="OR" draggable="true">
+            <div class="component-icon">OR</div>
+            <span>Or</span>
+          </button>
+          <button class="component-btn gate-not" data-type="NOT" draggable="true">
+            <div class="component-icon">NOT</div>
+            <span>Not</span>
+          </button>
+          <button class="component-btn gate-xor" data-type="XOR" draggable="true">
+            <div class="component-icon">XOR</div>
+            <span>Xor</span>
+          </button>
+          <button class="component-btn gate-nand" data-type="NAND" draggable="true">
+            <div class="component-icon">NAND</div>
+            <span>Nand</span>
+          </button>
+          <button class="component-btn gate-nor" data-type="NOR" draggable="true">
+            <div class="component-icon">NOR</div>
+            <span>Nor</span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="canvas-area">
+      <div class="grid-overlay"></div>
+      <canvas id="canvas"></canvas>
+      
+      <div class="instructions">
+        <strong>Drag</strong> gates to canvas | <strong>Click</strong> ports to connect | <strong>Click</strong> inputs to toggle | <strong>Right-click</strong> for menu
+      </div>
+
+      <div class="status-bar">
+        <div class="status-item">
+          <div class="status-dot"></div>
+          <span>Running</span>
+        </div>
+        <div class="status-item" id="gate-count">Gates: 0</div>
+        <div class="status-item" id="wire-count">Wires: 0</div>
+      </div>
+
+      <div class="toolbar">
+        <button class="tool-btn" id="clear-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
+          </svg>
+          Clear All
+        </button>
+        <button class="tool-btn danger" id="delete-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"/>
+            <line x1="15" y1="9" x2="9" y2="15"/>
+            <line x1="9" y1="9" x2="15" y2="15"/>
+          </svg>
+          Delete Mode
+        </button>
+      </div>
+    </main>
+
+    <div class="context-menu" id="context-menu">
+      <div class="context-item" data-action="duplicate">Duplicate</div>
+      <div class="context-divider"></div>
+      <div class="context-item danger" data-action="delete">Delete</div>
+    </div>
+  </div>
+
+  <script>
+    // ===== INITIALIZATION =====
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const contextMenu = document.getElementById('context-menu');
+    const gateCountEl = document.getElementById('gate-count');
+    const wireCountEl = document.getElementById('wire-count');
+    const deleteBtn = document.getElementById('delete-btn');
+    const clearBtn = document.getElementById('clear-btn');
+
+    // State
+    let gates = [];
+    let wires = [];
+    let selectedGate = null;
+    let hoveredGate = null;
+    let hoveredPort = null;
+    let draggingGate = null;
+    let dragOffset = { x: 0, y: 0 };
+    let wireStart = null;
+    let wireEnd = { x: 0, y: 0 };
+    let deleteMode = false;
+    let gateIdCounter = 0;
+
+    // Colors
+    const COLORS = {
+      gate: {
+        AND: '#3b82f6',
+        OR: '#8b5cf6',
+        NOT: '#ec4899',
+        XOR: '#f59e0b',
+        NAND: '#10b981',
+        NOR: '#ef4444',
+        INPUT: '#4a5568',
+        OUTPUT: '#2d3748'
+      },
+      wireOn: '#00ffcc',
+      wireOff: '#3d4f5f',
+      portHover: '#ffffff',
+      background: '#0a0e14',
+      gateBody: '#1a2029',
+      gateBorder: '#2a3441',
+      text: '#e6edf3',
+      muted: '#6e7681',
+      inputOn: '#ffcc00',
+      outputOn: '#00ff88'
+    };
+
+    // Gate definitions
+    const GATE_DEFS = {
+      AND: { inputs: 2, outputs: 1, label: 'AND' },
+      OR: { inputs: 2, outputs: 1, label: 'OR' },
+      NOT: { inputs: 1, outputs: 1, label: 'NOT' },
+      XOR: { inputs: 2, outputs: 1, label: 'XOR' },
+      NAND: { inputs: 2, outputs: 1, label: 'NAND' },
+      NOR: { inputs: 2, outputs: 1, label: 'NOR' },
+      INPUT: { inputs: 0, outputs: 1, label: 'IN', isInput: true },
+      OUTPUT: { inputs: 1, outputs: 0, label: 'OUT', isOutput: true }
+    };
+
+    // ===== CLASSES =====
+    class Gate {
+      constructor(type, x, y) {
+        this.id = ++gateIdCounter;
+        this.type = type;
+        this.x = x;
+        this.y = y;
+        this.width = type === 'INPUT' || type === 'OUTPUT' ? 60 : 80;
+        this.height = 50;
+        this.value = false;
+        this.def = GATE_DEFS[type];
+        this.inputValues = new Array(this.def.inputs).fill(false);
+      }
+
+      getInputPorts() {
+        const ports = [];
+        const count = this.def.inputs;
+        for (let i = 0; i < count; i++) {
+          const spacing = this.height / (count + 1);
+          ports.push({
+            x: this.x,
+            y: this.y + spacing * (i + 1),
+            index: i
+          });
+        }
+        return ports;
+      }
+
+      getOutputPorts() {
+        const ports = [];
+        const count = this.def.outputs;
+        for (let i = 0; i < count; i++) {
+          const spacing = this.height / (count + 1);
+          ports.push({
+            x: this.x + this.width,
+            y: this.y + spacing * (i + 1),
+            index: i
+          });
+        }
+        return ports;
+      }
+
+      containsPoint(px, py) {
+        return px >= this.x && px <= this.x + this.width &&
+               py >= this.y && py <= this.y + this.height;
+      }
+
+      calculate(inputs) {
+        switch (this.type) {
+          case 'AND': return inputs[0] && inputs[1];
+          case 'OR': return inputs[0] || inputs[1];
+          case 'NOT': return !inputs[0];
+          case 'XOR': return inputs[0] !== inputs[1];
+          case 'NAND': return !(inputs[0] && inputs[1]);
+          case 'NOR': return !(inputs[0] || inputs[1]);
+          case 'INPUT': return this.value;
+          case 'OUTPUT': return inputs[0] || false;
+          default: return false;
+        }
+      }
+    }
+
+    class Wire {
+      constructor(fromGate, fromIndex, toGate, toIndex) {
+        this.id = Date.now() + Math.random();
+        this.fromGate = fromGate;
+        this.fromIndex = fromIndex;
+        this.toGate = toGate;
+        this.toIndex = toIndex;
+        this.value = false;
+      }
+    }
+
+    // ===== CANVAS SETUP =====
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      render();
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // ===== RENDERING =====
+    function render() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      
+      // Draw wires
+      wires.forEach(wire => drawWire(wire));
+      
+      // Draw wire being created
+      if (wireStart) {
+        ctx.beginPath();
+        ctx.strokeStyle = COLORS.wireOff;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 4]);
+        
+        ctx.moveTo(wireStart.port.x, wireStart.port.y);
+        
+        // Draw bezier curve for dragging wire
+        const dx = Math.abs(wireEnd.x - wireStart.port.x);
+        const controlOffset = Math.max(50, dx * 0.5);
+        
+        if (wireStart.isOutput) {
+          ctx.bezierCurveTo(
+            wireStart.port.x + controlOffset, wireStart.port.y,
+            wireEnd.x - controlOffset, wireEnd.y,
+            wireEnd.x, wireEnd.y
+          );
+        } else {
+          ctx.bezierCurveTo(
+            wireStart.port.x - controlOffset, wireStart.port.y,
+            wireEnd.x + controlOffset, wireEnd.y,
+            wireEnd.x, wireEnd.y
+          );
+        }
+        
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      
+      // Draw gates
+      gates.forEach(gate => drawGate(gate));
+      
+      // Update status
+      gateCountEl.textContent = `Gates: ${gates.length}`;
+      wireCountEl.textContent = `Wires: ${wires.length}`;
+    }
+
+    function drawGate(gate) {
+      const isSelected = selectedGate === gate;
+      const isHovered = hoveredGate === gate;
+      const isDelete = deleteMode && isHovered;
+      
+      ctx.save();
+      
+      if (isSelected) {
+        ctx.shadowColor = COLORS.gate[gate.type];
+        ctx.shadowBlur = 20;
+      }
+      
+      ctx.fillStyle = isDelete ? 'rgba(255, 71, 87, 0.3)' : COLORS.gateBody;
+      
+      let strokeColor = COLORS.gateBorder;
+      if (isDelete) {
+          strokeColor = '#ff4757';
+      } else if (isSelected) {
+          strokeColor = COLORS.gate[gate.type];
+      } else if (gate.type === 'INPUT' && gate.value) {
+          strokeColor = COLORS.inputOn;
+      } else if (gate.type === 'OUTPUT' && gate.value) {
+          strokeColor = COLORS.outputOn;
+      }
+      
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = isSelected ? 2 : 1;
+      
+      roundRect(ctx, gate.x, gate.y, gate.width, gate.height, 8);
+      ctx.fill();
+      ctx.stroke();
+      
+      ctx.restore();
+
+      ctx.font = 'bold 24px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      
+      if (gate.type === 'INPUT') {
+        ctx.fillStyle = gate.value ? COLORS.inputOn : COLORS.muted;
+        ctx.fillText(gate.value ? "1" : "0", gate.x + gate.width / 2, gate.y + gate.height / 2);
+      } else if (gate.type === 'OUTPUT') {
+        ctx.fillStyle = gate.value ? COLORS.outputOn : COLORS.muted;
+        ctx.fillText(gate.value ? "1" : "0", gate.x + gate.width / 2, gate.y + gate.height / 2);
+      } else {
+        ctx.fillStyle = COLORS.gate[gate.type];
+        ctx.font = 'bold 12px "JetBrains Mono", monospace';
+        ctx.fillText(gate.def.label, gate.x + gate.width / 2, gate.y + gate.height / 2);
+      }
+      
+      gate.getInputPorts().forEach((port, i) => drawPort(port, false, gate));
+      gate.getOutputPorts().forEach((port, i) => drawPort(port, true, gate));
+    }
+
+    function drawPort(port, isOutput, gate) {
+      const isHovered = hoveredPort && 
+                        hoveredPort.gate === gate && 
+                        hoveredPort.isOutput === isOutput && 
+                        hoveredPort.index === port.index;
+      
+      ctx.beginPath();
+      ctx.arc(port.x, port.y, isHovered ? 8 : 6, 0, Math.PI * 2);
+      
+      if (isOutput) {
+        ctx.fillStyle = gate.value ? COLORS.wireOn : COLORS.wireOff;
+      } else {
+        ctx.fillStyle = gate.inputValues[port.index] ? COLORS.wireOn : COLORS.wireOff;
+      }
+      ctx.fill();
+      
+      if (isHovered) {
+        ctx.strokeStyle = COLORS.portHover;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+    }
+
+    function drawWire(wire) {
+      const fromGate = wire.fromGate;
+      const toGate = wire.toGate;
+      
+      const fromPorts = fromGate.getOutputPorts();
+      const toPorts = toGate.getInputPorts();
+      
+      if (!fromPorts[wire.fromIndex] || !toPorts[wire.toIndex]) return;
+      
+      const start = fromPorts[wire.fromIndex];
+      const end = toPorts[wire.toIndex];
+      
+      const dx = Math.abs(end.x - start.x);
+      const controlOffset = Math.max(50, dx * 0.5);
+      
+      ctx.beginPath();
+      ctx.moveTo(start.x, start.y);
+      ctx.bezierCurveTo(
+        start.x + controlOffset, start.y,
+        end.x - controlOffset, end.y,
+        end.x, end.y
+      );
+      
+      ctx.strokeStyle = wire.value ? COLORS.wireOn : COLORS.wireOff;
+      ctx.lineWidth = wire.value ? 3 : 2;
+      ctx.stroke();
+      
+      if (wire.value) {
+        ctx.shadowColor = COLORS.wireOn;
+        ctx.shadowBlur = 10;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+      }
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+    }
+
+    // ===== SIMULATION =====
+    // ИСПРАВЛЕННАЯ ЛОГИКА
+    function simulate() {
+      let changed = true;
+      let iterations = 0;
+      
+      while (changed && iterations < 100) {
+        changed = false;
+        iterations++;
+        
+        // 1. Сбрасываем все входы ВНУТРИ цикла на каждой итерации
+        gates.forEach(gate => {
+          gate.inputValues.fill(false);
+        });
+        
+        // 2. Обновляем и передаем значения по проводам
+        wires.forEach(wire => {
+          wire.value = wire.fromGate.value;
+          if (wire.toGate) {
+            wire.toGate.inputValues[wire.toIndex] = wire.value;
+          }
+        });
+        
+        // 3. Вычисляем выходные сигналы на основе новых входов
+        gates.forEach(gate => {
+          const oldOutput = gate.value;
+          gate.value = gate.calculate(gate.inputValues);
+          // Если значение гейта поменялось, прогоняем цикл еще раз для каскадного эффекта
+          if (oldOutput !== gate.value) {
+             changed = true;
+          }
+        });
+      }
+      
+      render();
+    }
+
+    // ===== EVENT HANDLERS =====
+    function getMousePos(e) {
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top
+      };
+    }
+
+    function findGateAt(x, y) {
+      return gates.find(g => g.containsPoint(x, y));
+    }
+
+    function findPortAt(x, y) {
+      for (const gate of gates) {
+        const inputs = gate.getInputPorts();
+        for (let i = 0; i < inputs.length; i++) {
+          const port = inputs[i];
+          const dist = Math.hypot(port.x - x, port.y - y);
+          if (dist < 12) return { gate, port, isOutput: false, index: i };
+        }
+        
+        const outputs = gate.getOutputPorts();
+        for (let i = 0; i < outputs.length; i++) {
+          const port = outputs[i];
+          const dist = Math.hypot(port.x - x, port.y - y);
+          if (dist < 12) return { gate, port, isOutput: true, index: i };
+        }
+      }
+      return null;
+    }
+
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      
+      const pos = getMousePos(e);
+      const port = findPortAt(pos.x, pos.y);
+      const gate = findGateAt(pos.x, pos.y);
+      
+      if (deleteMode && gate) {
+        deleteGate(gate);
+        return;
+      }
+      
+      if (port) {
+        wireStart = port;
+        wireEnd = pos;
+      } else if (gate) {
+        if (gate.type === 'INPUT') {
+          gate.value = !gate.value;
+          simulate();
+        } else {
+          draggingGate = gate;
+          dragOffset = { x: pos.x - gate.x, y: pos.y - gate.y };
+          selectedGate = gate;
+        }
+      } else {
+        selectedGate = null;
+      }
+      
+      render();
+    });
+
+    canvas.addEventListener('mousemove', (e) => {
+      const pos = getMousePos(e);
+      let needsRender = false;
+
+      // Hover detection works ALWAYS (даже когда тянем провод)
+      const newHoveredGate = findGateAt(pos.x, pos.y);
+      const newHoveredPort = findPortAt(pos.x, pos.y);
+      
+      if (newHoveredGate !== hoveredGate || newHoveredPort !== hoveredPort) {
+        hoveredGate = newHoveredGate;
+        hoveredPort = newHoveredPort;
+        canvas.style.cursor = hoveredPort ? 'pointer' : (hoveredGate ? 'move' : 'crosshair');
+        needsRender = true;
+      }
+
+      if (wireStart) {
+        // Если тянем провод и навели на другой порт, "примагничиваем" конец провода к нему
+        wireEnd = hoveredPort ? hoveredPort.port : pos;
+        needsRender = true;
+      } else if (draggingGate) {
+        draggingGate.x = pos.x - dragOffset.x;
+        draggingGate.y = pos.y - dragOffset.y;
+        needsRender = true;
+      }
+
+      if (needsRender) render();
+    });
+
+    canvas.addEventListener('mouseup', (e) => {
+      const pos = getMousePos(e);
+      
+      if (wireStart) {
+        const endPort = findPortAt(pos.x, pos.y);
+        
+        if (endPort && endPort.gate !== wireStart.gate && endPort.isOutput !== wireStart.isOutput) {
+          const fromGate = wireStart.isOutput ? wireStart.gate : endPort.gate;
+          const fromIndex = wireStart.isOutput ? wireStart.index : endPort.index;
+          const toGate = wireStart.isOutput ? endPort.gate : wireStart.gate;
+          const toIndex = wireStart.isOutput ? endPort.index : wireStart.index;
+          
+          const exists = wires.some(w => 
+            w.fromGate === fromGate && w.fromIndex === fromIndex &&
+            w.toGate === toGate && w.toIndex === toIndex
+          );
+          
+          if (!exists) {
+            wires = wires.filter(w => !(w.toGate === toGate && w.toIndex === toIndex));
+            wires.push(new Wire(fromGate, fromIndex, toGate, toIndex));
+            simulate();
+          }
+        }
+        wireStart = null;
+      }
+      
+      draggingGate = null;
+      render();
+    });
+
+    canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const pos = getMousePos(e);
+      const gate = findGateAt(pos.x, pos.y);
+      
+      if (gate) {
+        selectedGate = gate;
+        contextMenu.style.left = e.clientX + 'px';
+        contextMenu.style.top = e.clientY + 'px';
+        contextMenu.classList.add('show');
+        render();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!contextMenu.contains(e.target)) {
+        contextMenu.classList.remove('show');
+      }
+    });
+
+    document.querySelectorAll('.context-item').forEach(item => {
+      item.addEventListener('click', () => {
+        const action = item.dataset.action;
+        
+        if (action === 'delete' && selectedGate) {
+          deleteGate(selectedGate);
+        } else if (action === 'duplicate' && selectedGate) {
+          const newGate = new Gate(selectedGate.type, selectedGate.x + 30, selectedGate.y + 30);
+          gates.push(newGate);
+          simulate();
+        }
+        
+        contextMenu.classList.remove('show');
+      });
+    });
+
+    document.querySelectorAll('.component-btn').forEach(btn => {
+      btn.addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('type', btn.dataset.type);
+      });
+    });
+
+    canvas.addEventListener('dragover', (e) => {
+      e.preventDefault();
+    });
+
+    canvas.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const type = e.dataTransfer.getData('type');
+      if (type) {
+        const pos = getMousePos(e);
+        const gate = new Gate(type, pos.x - 40, pos.y - 25);
+        gates.push(gate);
+        selectedGate = gate;
+        simulate();
+      }
+    });
+
+    deleteBtn.addEventListener('click', () => {
+      deleteMode = !deleteMode;
+      deleteBtn.classList.toggle('active', deleteMode);
+      canvas.style.cursor = deleteMode ? 'not-allowed' : 'crosshair';
+    });
+
+    clearBtn.addEventListener('click', () => {
+      if (confirm('Clear all gates and wires?')) {
+        gates = [];
+        wires = [];
+        selectedGate = null;
+        render();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedGate) {
+          deleteGate(selectedGate);
+        }
+      }
+      if (e.key === 'Escape') {
+        wireStart = null;
+        deleteMode = false;
+        deleteBtn.classList.remove('active');
+        canvas.style.cursor = 'crosshair';
+        render();
+      }
+    });
+
+    function deleteGate(gate) {
+      wires = wires.filter(w => w.fromGate !== gate && w.toGate !== gate);
+      gates = gates.filter(g => g !== gate);
+      if (selectedGate === gate) selectedGate = null;
+      if (hoveredGate === gate) hoveredGate = null;
+      simulate();
+    }
+
+    render();
+  </script>
+</body>
+</html>
